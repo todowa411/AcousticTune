@@ -1,6 +1,6 @@
 # AcousticTune: Übergabe an Claude Code
 
-Stand: 31.12.2026, Version 1.3. Der Nutzer schreibt Deutsch (Du) und arbeitet meist am iPhone. Antworten und Oberfläche auf Deutsch.
+Stand: 31.12.2026, Version 1.4. Der Nutzer schreibt Deutsch (Du) und arbeitet meist am iPhone. Antworten und Oberfläche auf Deutsch.
 
 ## Worum es geht
 
@@ -38,6 +38,7 @@ Wichtige Zusammenhänge:
 - `SIG`/`LAY` in `js/core.js` und der Zeitplan in `entwicklung/make_signal.py` müssen übereinstimmen.
 - Die Optimierung ändert höchstens drei Regler je Schritt, misst nach, übernimmt nur Verbesserungen und lernt die echte Wirkung je Stufe. Startannahme 1 dB pro Stufe ist nicht belegt.
 - `measure()` wiederholt über `once()` und `AGAIN`. Nicht rekursiv aufrufen, das ließ früher das Fenster hängen.
+- Durchlauf 2 der Referenz startet auf Tippen (`between`). Automatisch gestartet fiel am iPhone in 1.2 mehrfach ein Kanal aus (meist Surround links), einzelne Messungen waren vollständig. Ursache offen.
 - Kanäle ohne messbares Signal (`missing` in `js/core.js`) werden gemeldet und nicht bewertet. `cause` nennt den Grund: `noise` (Geräusch) oder `silent` (kam nicht an). Lautsprecherpegel zählen erst ab `TONE_MIN` über der Raumruhe (`toneOk`).
 - Nach der Höhenmessung merkt sich `S.topBack` den alten Wert von Front Top Level, bis das Zurückstellen bestätigt ist.
 - Bei jeder Veröffentlichung `VER` in `js/app.js` und `V` in `sw.js` erhöhen.
