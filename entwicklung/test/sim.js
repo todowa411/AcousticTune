@@ -16,7 +16,7 @@ function roomIR(c){if(irc[c])return irc[c];const a=new Float64Array(1<<16);a[240
 exports.sim=function(x,o){o=o||{};const lay=o.lay||'51',s=load(lay),n=s.n,N=1<<22,Yr=new Float64Array(N),Yi=new Float64Array(N),q=new Float64Array(N),r=new Float64Array(N);
   const add=(sig,c,k0)=>{r.fill(0);q.fill(0);r.set(sig);AT.fft(r,q);const hr=new Float64Array(N),hi=new Float64Array(N);hr.set(roomIR(c));AT.fft(hr,hi);
     for(let i=0;i<=N/2;i++){const f=Math.max(5,i*FS/N),k=10**(tone(f,x,c)/20)*.3*k0,a=(r[i]*hr[i]-q[i]*hi[i])*k,b=(r[i]*hi[i]+q[i]*hr[i])*k;Yr[i]+=a;Yi[i]+=b;if(i&&i<N/2){Yr[N-i]+=a;Yi[N-i]-=b;}}};
-  for(const c of ORD[lay]){if(o.downmix){if(c==='LFE')continue;if(c==='C'){add(s[c],'L',.7);add(s[c],'R',.7);}else add(s[c],c[0],c.length>1?.7:1);}
+  for(const c of ORD[lay]){if(o.mute&&o.mute.includes(c))continue;if(o.downmix){if(c==='LFE')continue;if(c==='C'){add(s[c],'L',.7);add(s[c],'R',.7);}else add(s[c],c[0],c.length>1?.7:1);}
     else if(o.fold71&&back(c))add(s[c],c[0]==='L'?'Ls':'Rs',1);else add(s[c],c,1);}
   AT.fft(Yr,Yi,true);const dr=1+(o.ppm===undefined?35:o.ppm)*1e-6,off=Math.round((o.lead||2.37)*FS),M=Math.round((n/FS+6.5)*FS),y=new Float32Array(M);let p=0;
   for(let i=0;i<M;i++){let t=(i-off)/dr;if(o.gapAt&&t>o.gapAt*FS)t-=o.gapMs*48;let v=0;if(t>=0&&t<n+40000){const k=Math.floor(t);v=Yr[k]*(1-t+k)+Yr[k+1]*(t-k);}p=.995*p+.005*g()*6;y[i]=(v+(p+g()*.15)*(o.noise===undefined?.002:o.noise))*(o.agc?10**(-o.agc*i/M/20):1);if(o.gain)y[i]=Math.max(-1,Math.min(1,y[i]*o.gain));}

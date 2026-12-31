@@ -9,6 +9,9 @@ const rt=a.rt.filter(r=>r.t);ok(rt.length>=4&&rt.every(r=>Math.abs(r.t-RT)<.09),
 for(const l of['20','71']){const m=an({},{lay:l,lead:4.1});ok(m.ok&&m.lay===l,l+' erkannt '+JSON.stringify(m.corr||{}));if(l==='71')ok(!m.fold&&!m.foldBack,'7.1: Seite und hinten getrennt');}
 {const b=an({eq4:3,center:2},{});ok(diff(a,b,{eq4:3,center:2},'C')<.3,'Wirkung EQ+Center auf '+diff(a,b,{eq4:3,center:2},'C').toFixed(2)+' dB');}
 {const d=an({},{downmix:true});ok(d.fold&&d.lfe<8,'Stereo-Downmix entlarvt '+JSON.stringify(d.corr)+' LFE '+d.lfe);const f=an({},{lay:'71',fold71:true});ok(f.foldBack&&!f.fold,'7.1 auf 5.1 gefaltet entlarvt '+JSON.stringify(f.corr));}
+ok(!a.miss.length,'Alle Kanäle vorhanden');
+{const m=an({},{lay:'71',mute:['Ls','Rs','Lb','Rb']});ok(m.ok&&m.miss.join()==='Ls,Rs,Lb,Rb'&&!m.fold&&!m.foldBack,'Fehlender Surround erkannt '+m.miss);const c=an({},{mute:['C','Rs']});ok(c.ok&&c.miss.join()==='C,Rs','Einzelne fehlende Kanäle erkannt '+c.miss);
+ const n=g=>{const o=new Float32Array(48000*4);for(let i=0;i<o.length;i++)o[i]=(Math.random()-.5)*g;return AT.toneLevel(o,48000);},q=n(.002);ok(!AT.toneOk(n(.002),q)&&!AT.toneOk(n(.004),q)&&AT.toneOk(n(.02),q)&&!AT.toneOk(NaN,q),'Testrauschen erst deutlich über Raumruhe angenommen');}
 ok(Math.abs(an({},{agc:6}).agc)>3,'Pegelautomatik erkannt');ok(an({},{gain:8}).clip>50,'Übersteuerung erkannt');
 {let mx=0;for(let k=0;k<4;k++){const no=new Float32Array(48000*56);for(let i=0;i<no.length;i++)no[i]=(Math.random()-.5)*.1;mx=Math.max(mx,AT.detect(no,48000).score);}ok(mx<20,'Rauschen abgelehnt (max. Güte '+mx.toFixed(1)+')');}
 for(const s of[20,30,45]){const d=AT.detect(y.subarray(0,s*48000),48000);ok(!d.ok,'Unvollständige Aufnahme '+s+' s abgelehnt (Güte '+d.score.toFixed(1)+')');}
