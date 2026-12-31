@@ -6,7 +6,7 @@ const CN={L:'Vorne links',R:'Vorne rechts',C:'Center',Ls:'Surround links',Rs:'Su
 const LN={'20':'2.0','51':'5.1','71':'7.1'},MODES=['Standard','Surround','Game Pro','Adaptive Sound'];
 const EXTRA=[{id:'top',name:'Front Top Level',hw:[-6,6]}],CT=A.CTRL.concat(EXTRA);
 const fresh=()=>({v:1,tab:'setup',room:{},chain:{},src:'tv',lay:'51',sess:'',x:{},mode:'Standard',virt:false,fw:'',goal:'warm',mic:'',cal:null,calName:'',meas:[],opt:null,seats:[],modes:{},height:{},tones:{},toneSnr:{},quiet:null,topBack:null,rate:{},ch:'L',vs:'height',fmt:{'51':'dolby','71':'pcm','20':'pcm'},check:{}});
-const VER='1.2';let S;try{const q=localStorage.getItem('acoustictune');S=Object.assign(fresh(),JSON.parse(q||'{}'));}catch(e){S=fresh();}
+const VER='1.3';let S;try{const q=localStorage.getItem('acoustictune');S=Object.assign(fresh(),JSON.parse(q||'{}'));}catch(e){S=fresh();}
 let memo='';const save=()=>{try{localStorage.setItem('acoustictune',JSON.stringify(S));memo='';}catch(e){memo='Der Speicher ist voll. Bitte alte Messungen löschen oder den Bericht exportieren.';}};
 
 /* ---------- Worker, Verbindung, AirPlay ---------- */
@@ -52,7 +52,7 @@ function judge(a,m){const o=[],add=(l,t)=>o.push({l,t});const avg=(c,lo,hi)=>{le
   if(a.jump)add(1,'Aussetzer von '+de(Math.abs(a.gap),0)+' ms bei Wiedergabe oder Aufnahme. Der Frequenzgang kann um etwa 1 dB abweichen, Reflexionen und Deutlichkeit sind unsicher.');
   if(a.fold){add(1,'Surround kommt nicht getrennt an: Das Signal wurde auf Stereo gemischt. Surround-Werte werden verworfen.');}
   else if(a.foldBack)add(1,'Seitliche und hintere Kanäle sind identisch. Die Kette gibt 7.1 nur als 5.1 weiter.');
-  {const q=a.miss.filter(c=>!(a.fold&&'LsRsLbRb'.includes(c))&&!(a.foldBack&&'LbRb'.includes(c)));if(q.length)add(q.includes('L')||q.includes('R')?2:1,'Kein messbares Signal auf: '+q.map(c=>CN[c]).join(', ')+'. Entweder kommt der Kanal nicht an oder er ist zu leise. Er wird nicht bewertet.');}
+  {const q=a.miss.filter(c=>!(a.fold&&'LsRsLbRb'.includes(c))&&!(a.foldBack&&'LbRb'.includes(c)));if(q.length)add(q.includes('L')||q.includes('R')?2:1,q.map(c=>CN[c]+(a.cause[c]==='noise'?': Während dieses Tons war ein lautes Geräusch zu hören.':': Der Ton kam gar nicht oder viel zu leise an.')).join(' ')+' Nicht messbar, wird nicht bewertet.');}
   if(a.lfe!=null&&a.lfe<8)add(1,'Im Subwoofer-Kanal (LFE) war nichts messbar.');
   a.issues=o;a.rel=o.some(i=>i.l===2)?'unbrauchbar':o.length?'eingeschränkt':'zuverlässig';return a;}
 
@@ -92,7 +92,7 @@ async function once(title){
       let r;do{r=await ask('<div class="box warn"><p>'+(a.why==='lost'?'<b>Die Aufnahme wurde unterbrochen.</b> Vermutlich hat ein anderer Ton oder AirPlay das Mikrofon übernommen. Starte die Datei dann direkt am Fernseher oder von einem anderen Gerät.':quiet?'<b>Das Mikrofon hat vom Testsignal fast nichts gehört.</b> Stelle die Soundbar deutlich lauter und prüfe, ob überhaupt Ton kommt.':'<b>Testsignal nicht sicher erkannt.</b> Stelle die Soundbar etwas lauter und halte den Raum ruhig.')+'</p></div><p class="small mut">'+esc(facts)+'</p><p class="mut">Klappt es wiederholt nicht, sichere die Aufnahme und schick sie Claude. Darauf ist alles zu hören, was in dieser Zeit im Raum war.</p>',[['again','Noch einmal messen','pri'],['wav','Aufnahme sichern'],['x','Schließen']]);if(r==='wav')await share(new File([wav(rec,m.fs)],'AcousticTune-Aufnahme.wav',{type:'audio/wav'}));}while(r==='wav');
       return r==='again'?AGAIN:null;}
     judge(a,m);a.micLabel=m.label;a.proc={ec:m.set.echoCancellation,ns:m.set.noiseSuppression,agc:m.set.autoGainControl,fs:m.fs};a.cal=!!S.cal;a.src=S.src;a.when=Date.now();m.close();
-    if(a.rel!=='zuverlässig'){const bad=a.rel==='unbrauchbar',r=await ask(`<div class="box warn"><p><b>Diese Messung ist ${bad?'unbrauchbar':'nur eingeschränkt zuverlässig'}.</b></p>${a.issues.map(i=>'<p>'+esc(i.t)+'</p>').join('')}</div>`,bad?[['again','Noch einmal messen','pri'],['x','Verwerfen']]:[['ok','Trotzdem übernehmen','pri'],['again','Noch einmal messen'],['x','Verwerfen']]);if(r==='again')return AGAIN;if(r!=='ok')return null;}
+    if(a.rel!=='zuverlässig'){const bad=a.rel==='unbrauchbar',rec=m.data();let r;do{r=await ask(`<div class="box warn"><p><b>Diese Messung ist ${bad?'unbrauchbar':'nur eingeschränkt zuverlässig'}.</b></p>${a.issues.map(i=>'<p>'+esc(i.t)+'</p>').join('')}</div><p class="small mut">Störabstand je Kanal (nötig: 8, gut: über 24 dB): ${Object.keys(a.mid).map(c=>CN[c]+' '+de(a.mid[c],0)).join(', ')}.</p><p class="small mut">Auf einer gesicherten Aufnahme ist alles zu hören, was in dieser Zeit im Raum war.</p>`,(bad||a.miss.length?[['again','Noch einmal messen','pri']]:[['ok','Trotzdem übernehmen','pri'],['again','Noch einmal messen']]).concat(!bad&&a.miss.length?[['ok','Trotzdem übernehmen']]:[],[['wav','Aufnahme sichern'],['x','Verwerfen']]));if(r==='wav')await share(new File([wav(rec,m.fs)],'AcousticTune-Aufnahme.wav',{type:'audio/wav'}));}while(r==='wav');if(r==='again')return AGAIN;if(r!=='ok')return null;}
     if(a.fold)for(const c of['Ls','Rs','Lb','Rb']){delete a.S[c];delete a.snr[c];}
     else if(a.foldBack)for(const c of['Lb','Rb']){delete a.S[c];delete a.snr[c];}
     for(const c of a.miss){delete a.S[c];delete a.snr[c];}
