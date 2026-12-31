@@ -1,0 +1,19 @@
+const AT=require('../dist/js/core.js'),{sim,tone,RT}=require('./sim.js');const T=AT.target('warm');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++;};
+const an=(x,o,opt)=>AT.analyze(sim(x,o),48000,opt||{});const diff=(a,b,x,c)=>{let e=0,k=0;AT.F.forEach((f,i)=>{if(f>60&&f<12000){e+=(b.S[c][i]-a.S[c][i]-(tone(f,x,c)-tone(f,{},c)))**2;k++;}});return Math.sqrt(e/k);};
+if(process.env.ANECHOIC){const a=an({},{lay:'71'});for(const c in a.S){if(c==='LFE')continue;let m=0,k=0,e=0,n=0;AT.F.forEach((f,i)=>{if(f>=200&&f<=8000){m+=a.S[c][i]-tone(f,{},c);k++;}});m/=k;AT.F.forEach((f,i)=>{if(f>=40&&f<=12500){e+=(a.S[c][i]-tone(f,{},c)-m)**2;n++;}});ok(Math.sqrt(e/n)<1,'Frequenzgang '+c+' auf '+Math.sqrt(e/n).toFixed(2)+' dB');}process.exit();}
+const y=sim({},{}),a=AT.analyze(y,48000,{geoL:{left:3.1,ceil:6},geoR:{right:4.4,ceil:6}});
+ok(a.ok&&a.lay==='51','5.1-Datei erkannt, Güte '+a.score.toFixed(0));ok(Math.abs(a.drift-35)<8,'Uhrendrift '+a.drift.toFixed(1)+' ppm (wahr 35)');ok(Math.abs(a.agc)<.5,'Pegel Anfang/Ende '+a.agc+' dB');
+ok(!a.fold,'Surround getrennt '+JSON.stringify(a.corr));ok(a.refl.L.some(r=>r.from==='left')&&a.refl.R.some(r=>r.from==='right')&&a.refl.L.some(r=>r.from==='ceil'),'Reflexionen Seitenwand und Decke zugeordnet');
+const rt=a.rt.filter(r=>r.t);ok(rt.length>=4&&rt.every(r=>Math.abs(r.t-RT)<.09),'Nachhall '+a.rt.map(r=>r.t?r.t.toFixed(2):'-').join(' ')+' s (wahr '+RT+')');
+for(const l of['20','71']){const m=an({},{lay:l,lead:4.1});ok(m.ok&&m.lay===l,l+' erkannt '+JSON.stringify(m.corr||{}));if(l==='71')ok(!m.fold&&!m.foldBack,'7.1: Seite und hinten getrennt');}
+{const b=an({eq4:3,center:2},{});ok(diff(a,b,{eq4:3,center:2},'C')<.3,'Wirkung EQ+Center auf '+diff(a,b,{eq4:3,center:2},'C').toFixed(2)+' dB');}
+{const d=an({},{downmix:true});ok(d.fold&&d.lfe<8,'Stereo-Downmix entlarvt '+JSON.stringify(d.corr)+' LFE '+d.lfe);const f=an({},{lay:'71',fold71:true});ok(f.foldBack&&!f.fold,'7.1 auf 5.1 gefaltet entlarvt '+JSON.stringify(f.corr));}
+ok(Math.abs(an({},{agc:6}).agc)>3,'Pegelautomatik erkannt');ok(an({},{gain:8}).clip>50,'Übersteuerung erkannt');
+{let mx=0;for(let k=0;k<4;k++){const no=new Float32Array(48000*56);for(let i=0;i<no.length;i++)no[i]=(Math.random()-.5)*.1;mx=Math.max(mx,AT.detect(no,48000).score);}ok(mx<20,'Rauschen abgelehnt (max. Güte '+mx.toFixed(1)+')');}
+for(const s of[20,30,45]){const d=AT.detect(y.subarray(0,s*48000),48000);ok(!d.ok,'Unvollständige Aufnahme '+s+' s abgelehnt (Güte '+d.score.toFixed(1)+')');}
+{const n=Math.floor(y.length*.91875),r=new Float32Array(n);for(let i=0;i<n;i++){const u=i/.91875,j=Math.floor(u);r[i]=y[j]+(u-j)*((y[j+1]||0)-y[j]);}const w=AT.analyze(r,44100,{});let e=0;AT.F.forEach((f,i)=>{if(f>40&&f<4000)e=Math.max(e,Math.abs(w.S.L[i]-a.S.L[i]));});ok(w.ok&&e<.6,'44,1 kHz: max. Unterschied '+e.toFixed(2)+' dB');}
+function loop(lay,dead){console.log('— Optimierung '+lay+(dead?', Bassregler wirkungslos':''));const M=AT.newModel(lay),S=(x,l)=>an({...x,dead},{lay,lead:l||2.4});let x={},m=S(x),m2=S(x,3.1);const noise=AT.spread(m,m2);let cur=AT.meanOf(m,m2),J=AT.score(cur.S,cur.snr,T);const J0=J,seen=new Set([AT.key(x)]);let it=0,fail=0;
+ while(it++<10){const p=AT.propose(cur.S,cur.snr,x,M,T,false,null,seen,it<3?2:3);if(!p||p.J0-p.J1<.06){console.log('     Stopp');break;}const dx={};AT.CTRL.forEach(c=>dx[c.id]=(p.x[c.id]||0)-(x[c.id]||0));const mm=S(p.x),jn=AT.score(mm.S,mm.snr,T);AT.learn(M,cur.S,mm.S,mm.snr,dx,noise);seen.add(AT.key(p.x));const good=jn<J-.03;console.log('    ',it,p.ids.map(i=>i+'='+p.x[i]).join(' '),'erwartet',p.J1.toFixed(2),'gemessen',jn.toFixed(2),good?'übernommen':'verworfen');if(good){x=p.x;cur=mm;J=jn;fail=0;}else if(++fail>=2)break;}
+ ok(J<J0*.7,'Abweichung '+J0.toFixed(2)+' -> '+J.toFixed(2)+' dB '+JSON.stringify(x));}
+loop('51',false);loop('71',true);loop('20',false);
+console.log(bad?bad+' FEHLER':'alles bestanden');process.exit(bad?1:0);

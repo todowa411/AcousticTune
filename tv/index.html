@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AcousticTune Player</title><link rel="icon" href="../icons/icon-192.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#06141A;color:#E4EEF0;font:24px/1.4 "Avenir Next","Segoe UI",Roboto,sans-serif;padding:3.5vh 4vw}
+h1{font-size:40px;margin:0 0 6px;font-weight:700}p{margin:0 0 14px;color:#A6BBC0;max-width:34em}
+.top{display:flex;flex-wrap:wrap;gap:4vw;align-items:center;margin-bottom:28px}
+#qr{background:#fff;padding:14px;width:230px;height:230px;flex:none}#qr svg{width:100%;height:100%;display:block}
+#code{font-size:64px;font-weight:700;letter-spacing:.1em;color:#F2A93B;line-height:1.1;font-variant-numeric:tabular-nums}
+button{font:inherit;font-weight:600;color:#E4EEF0;background:#17323B;border:3px solid transparent;border-radius:8px;padding:14px 22px;margin:0 10px 12px 0;cursor:pointer}
+button.main{background:#F2A93B;color:#1C1200;font-size:30px;padding:18px 34px}button:focus,button:hover{outline:none;border-color:#fff}
+#st{font-size:28px;color:#fff;min-height:1.5em;margin:12px 0}.tech{font-size:18px;color:#A6BBC0}
+video{position:fixed;inset:0;width:100%;height:100%;background:#06141A;display:none}body.play video{display:block}[hidden]{display:none!important}
+</style></head><body>
+<div class="top"><div id="qr"></div><div><h1>AcousticTune Player</h1><p>QR-Code mit der iPhone-Kamera scannen oder diesen Code in der App eingeben:</p><div id="code"></div></div></div>
+<button class="main" id="go">Player freigeben</button>
+<div id="st" role="status">Einmal mit OK auf „Player freigeben“ drücken, damit der Browser Ton abspielen darf.</div>
+<div id="man" hidden><p>Ohne Verbindung geht es auch: Messung am iPhone starten, dann hier eine Datei wählen.</p>
+<button data-l="51">5.1 abspielen</button><button data-l="71">7.1 abspielen</button><button data-l="20">Stereo abspielen</button></div>
+<div class="tech" id="tech"></div>
+<video id="v" playsinline preload="auto"></video>
+<script src="../js/qrcode.js"></script><script src="../js/link.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i);},v=$('v'),ready=false,lay=null,file='';
+var sess=null;try{sess=sessionStorage.getItem('at-sess');}catch(e){}if(!sess||sess.length!==8){sess=ATLink.code();try{sessionStorage.setItem('at-sess',sess);}catch(e){}}
+$('code').textContent=sess.slice(0,4)+' '+sess.slice(4);
+var url=location.href.replace(/tv\/(index\.html)?([?#].*)?$/,'')+'#s='+sess,q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
+var ec3=v.canPlayType('video/mp4; codecs="avc1.4d401f, ec-3"'),flac=v.canPlayType('video/mp4; codecs="avc1.4d401f, flac"'),mc='?';
+try{var AC=window.AudioContext||window.webkitAudioContext,ac=new AC();mc=ac.destination.maxChannelCount;ac.close();}catch(e){}
+var chrome=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?',tizen=(navigator.userAgent.match(/Tizen ([\d.]+)/)||[])[1]||'';
+$('tech').textContent='Browser: Chromium '+chrome+(tizen?', Tizen '+tizen:'')+'. Dolby Digital Plus laut Browser: '+(ec3?'abspielbar':'nicht gemeldet')+'. Web-Audio-Kanäle: '+mc+'. Ob Mehrkanalton wirklich an der Soundbar ankommt, zeigt erst die Messung.';
+var F={'51':ec3?['test-51-dolby','test-51-aac']:['test-51-aac','test-51-dolby'],'71':flac?['test-71-flac','test-71-aac']:['test-71-aac','test-71-flac'],'20':['test-20-aac']};
+var link=new ATLink.Link(sess,'player',function(m){
+  if(m.t==='hello')tell(ready?'bereit':'gesperrt');
+  if(m.t==='ping')link.send({t:'pong',id:m.id});
+  if(m.t==='play'&&F[m.lay])play(m.lay,0);
+  if(m.t==='stop')stop();},function(up){if(!document.body.classList.contains('play'))st(up?(ready?'Bereit. Die Messung startet vom iPhone aus.':'Verbunden. Jetzt „Player freigeben“ drücken.'):'Keine Verbindung zum Vermittlungsdienst. Abspielen von Hand funktioniert trotzdem.');if(up)tell(ready?'bereit':'gesperrt');});
+function st(t){$('st').textContent=t;}
+function tell(s,x){link.send({t:'state',s:s,lay:lay,file:file,ec3:!!ec3,mc:mc,chrome:chrome,x:x||''});}
+function play(l,k){if(!ready){tell('gesperrt');return;}lay=l;file=F[l][k];v.src='../media/'+file+'.mp4';v.muted=false;v.volume=1;
+  var done=false,fail=function(){if(done)return;done=true;if(k+1<F[l].length)play(l,k+1);else{document.body.classList.remove('play');st('Diese Datei kann der Browser nicht abspielen.');tell('fehler');}};
+  v.onerror=fail;v.onplaying=function(){if(done)return;done=true;document.body.classList.add('play');tell('spielt');};
+  v.onended=function(){document.body.classList.remove('play');st('Fertig. Bereit für die nächste Messung.');tell('fertig');};
+  var p=v.play();if(p&&p.catch)p.catch(fail);}
+function stop(){v.onended=null;v.pause();document.body.classList.remove('play');tell('bereit');}
+$('go').onclick=function(){v.src='../media/test-20-aac.mp4';v.muted=true;var p=v.play();var ok=function(){v.pause();ready=true;$('go').hidden=true;$('man').hidden=false;st('Bereit. Die Messung startet vom iPhone aus.');tell('bereit');var b=document.querySelector('#man button');if(b)b.focus();};
+  if(p&&p.then)p.then(ok,function(){st('Der Browser blockiert die Wiedergabe. Bitte noch einmal OK drücken.');});else ok();};
+Array.prototype.forEach.call(document.querySelectorAll('[data-l]'),function(b){b.onclick=function(){play(b.getAttribute('data-l'),0);};});
+document.addEventListener('keydown',function(e){var b=[].filter.call(document.querySelectorAll('button'),function(x){return x.offsetParent;}),i=b.indexOf(document.activeElement);
+  if(document.body.classList.contains('play')&&(e.keyCode===10009||e.key==='Escape')){e.preventDefault();stop();return;}
+  if(e.keyCode===39||e.keyCode===40){e.preventDefault();b[(i+1)%b.length].focus();}if(e.keyCode===37||e.keyCode===38){e.preventDefault();b[(i-1+b.length)%b.length].focus();}});
+$('go').focus();window.ATP={link:link,ready:function(){return ready;}};
+})();
+</script></body></html>
