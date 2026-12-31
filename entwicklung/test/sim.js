@@ -21,5 +21,6 @@ exports.sim=function(x,o){o=o||{};const lay=o.lay||'51',s=load(lay),n=s.n,N=1<<2
   AT.fft(Yr,Yi,true);const dr=1+(o.ppm===undefined?35:o.ppm)*1e-6,off=Math.round((o.lead||2.37)*FS),M=Math.round((n/FS+6.5)*FS),y=new Float32Array(M);let p=0;
   for(let i=0;i<M;i++){let t=(i-off)/dr;if(o.gapAt&&t>o.gapAt*FS)t-=o.gapMs*48;let v=0;if(t>=0&&t<n+40000){const k=Math.floor(t);v=Yr[k]*(1-t+k)+Yr[k+1]*(t-k);}p=.995*p+.005*g()*6;y[i]=(v+(p+g()*.15)*(o.noise===undefined?.002:o.noise))*(o.agc?10**(-o.agc*i/M/20):1);if(o.gain)y[i]=Math.max(-1,Math.min(1,y[i]*o.gain));}
   if(o.click)for(let i=0;i<4000;i++)y[i]+=.5*Math.exp(-i/900)*g();
+  if(o.burst){const[t,d,lv]=o.burst;let a=0,b=0;for(let i=off+Math.round(t*FS);i<off+(t+d)*FS;i++){const w=rnd()*2-1;a+=.4*(w-a);b+=.04*(a-b);y[i]+=(a-b)*lv;}}
   return y;};
 exports.tone=tone;exports.RT=RT;

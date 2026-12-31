@@ -103,7 +103,7 @@ function analyze(rec,fs,opt){
   opt=opt||{};let clip=0;for(let i=0;i<rec.length;i++)if(Math.abs(rec[i])>=.985)clip++;
   const m=detect(rec,fs);if(!m.ok)return{ok:false,why:'sync',score:m.score,diag:m.diag};
   const CH=LAY[m.lay];if(m.t0+(downAt(m.lay)-SIG.up+.4)>rec.length/fs)return{ok:false,why:'short'};
-  const out={ok:true,lay:m.lay,agc:+m.agc.toFixed(2),score:m.score,drift:(m.drift-1)*1e6,gap:+m.gap.toFixed(1),jump:m.jump,clip,S:{},snr:{},t:{}},irs={};
+  const out={ok:true,lay:m.lay,agc:+m.agc.toFixed(2),score:m.score,drift:(m.drift-1)*1e6,gap:+m.gap.toFixed(1),jump:m.jump,clip,S:{},snr:{},t:{}},irs={},nl={};
   const win=Math.round(.4*fs),pre0=Math.round(.003*fs),pre=pre0;
   CH.forEach((c,k)=>{
     const ir=impulse(rec,fs,m.t0+(SIG.first+k*SIG.slot-SIG.up)*m.drift);
@@ -112,10 +112,14 @@ function analyze(rec,fs,opt){
     /* Nach einem Aussetzer beginnt das Fenster früher, damit beide Teile des Gleittons enthalten sind */
     const pre=pre0+Math.round(ex*fs);
     const x=seg(ir,p-pre,win),nz=seg(ir,p-pre-win,win);for(let i=0;i<win*.25;i++){const g=.5-.5*Math.cos(Math.PI*i/(win*.25));x[win-1-i]*=g;}
-    const s=specOf(x,fs),n=specOf(nz,fs),cal=opt.cal;
+    const s=specOf(x,fs),n=specOf(nz,fs),cal=opt.cal;nl[c]=db(mid(n));
     out.S[c]=s.map((v,i)=>+(db(v)+(cal?-interp(cal,F[i]):0)).toFixed(2));out.snr[c]=s.map((v,i)=>+Math.max(-60,db(v/(n[i]+1e-30))).toFixed(1));out.t[c]=p/fs*1000;
     irs[c]={ir,p};});
-  out.miss=missing(out.snr);const has=(a,b)=>!out.miss.includes(a)&&!out.miss.includes(b);
+  out.miss=missing(out.snr);
+  /* Warum fehlt ein Kanal? Störpegel gut 6 dB über dem der übrigen Kanäle: überdeckt. Sonst kam zu wenig Signal an */
+  out.mid={};for(const c in out.snr)if(c!=='LFE')out.mid[c]=+mid(out.snr[c]).toFixed(1);
+  out.cause={};for(const c of out.miss){const o=Object.keys(nl).filter(k=>k!==c&&k!=='LFE').map(k=>nl[k]).sort((a,b)=>a-b);out.cause[c]=nl[c]-o[o.length>>1]>6?'noise':'silent';}
+const has=(a,b)=>!out.miss.includes(a)&&!out.miss.includes(b);
   const n20=Math.round(.03*fs),e=c=>bandpass(seg(irs[c].ir,irs[c].p-pre,n20),fs,400,8000);
   out.corr={};for(const[a,b]of[['Ls','L'],['Rs','R'],['Lb','Ls'],['Rb','Rs']])if(irs[a]&&has(a,b))out.corr[a]=+xcor(e(a),e(b)).toFixed(3);
   out.fold=!!irs.Ls&&Math.min(out.corr.Ls,out.corr.Rs)>.88;out.foldBack=!!irs.Lb&&Math.min(out.corr.Lb,out.corr.Rb)>.88;
@@ -132,7 +136,8 @@ function parseCal(txt){const o=[];for(const l of txt.split(/\r?\n/)){const m=l.t
 
 /* Kanäle ohne messbares Signal: mittlerer Störabstand 500–2000 Hz unter 8 dB (gleiche Grenze wie in weight).
    Arbeitet nur mit snr, gilt damit auch für gespeicherte ältere Messungen. LFE wird gesondert geprüft. */
-function missing(snr){return Object.keys(snr).filter(c=>{if(c==='LFE')return false;let s=0,n=0;for(let i=0;i<NF;i++)if(F[i]>=500&&F[i]<=2000){s+=snr[c][i];n++;}return!(s/n>=8);});}
+function mid(v){let s=0,n=0;for(let i=0;i<NF;i++)if(F[i]>=500&&F[i]<=2000){s+=v[i];n++;}return s/n;}
+function missing(snr){return Object.keys(snr).filter(c=>c!=='LFE'&&!(mid(snr[c])>=8));}
 
 /* Testrauschen gilt erst ab 10 dB über der Raumruhe. Darunter verfälscht das Raumgeräusch den Pegel um mehr als 0,5 dB */
 const TONE_MIN=10,toneOk=(v,quiet)=>isFinite(v)&&isFinite(quiet)&&v-quiet>=TONE_MIN;
