@@ -14,7 +14,7 @@ const irc={},refl={L:[[3.1,.35],[6.0,.3]],R:[[4.4,.35],[6.0,.3]],C:[[6.0,.2]],Ls
 function roomIR(c){if(irc[c])return irc[c];const a=new Float64Array(1<<16);a[240]=1;if(process.env.ANECHOIC)return irc[c]=a;
   for(const[t,l]of refl[c])a[240+Math.round(t*48)]+=l;for(let i=400;i<48000;i++)a[i]+=.012*g()*Math.pow(10,-3*(i/FS)/RT);return irc[c]=a;}
 exports.sim=function(x,o){o=o||{};const lay=o.lay||'51',s=load(lay),n=s.n,N=1<<22,Yr=new Float64Array(N),Yi=new Float64Array(N),q=new Float64Array(N),r=new Float64Array(N);
-  const add=(sig,c,k0)=>{r.fill(0);q.fill(0);r.set(sig);AT.fft(r,q);const hr=new Float64Array(N),hi=new Float64Array(N);hr.set(roomIR(c));AT.fft(hr,hi);
+  const add=(sig,c,k0)=>{r.fill(0);q.fill(0);r.set(sig);AT.fft(r,q);const hr=new Float64Array(N),hi=new Float64Array(N);hr.set(roomIR(c));if(o.hall&&!side(c)&&!back(c)){/* Front 8 ms später als hinten, dazu ein Echo so laut wie der Direktschall */const h=roomIR(c),e=Math.round(o.hall[0]*48);for(let i=N-1;i>=0;i--)hr[i]=(h[i-384]||0)+o.hall[1]*(h[i-384-e]||0);}AT.fft(hr,hi);
     for(let i=0;i<=N/2;i++){const f=Math.max(5,i*FS/N),k=10**(tone(f,x,c)/20)*.3*k0,a=(r[i]*hr[i]-q[i]*hi[i])*k,b=(r[i]*hi[i]+q[i]*hr[i])*k;Yr[i]+=a;Yi[i]+=b;if(i&&i<N/2){Yr[N-i]+=a;Yi[N-i]-=b;}}};
   for(const c of ORD[lay]){if(o.mute&&o.mute.includes(c))continue;if(o.downmix){if(c==='LFE')continue;if(c==='C'){add(s[c],'L',.7);add(s[c],'R',.7);}else add(s[c],c[0],c.length>1?.7:1);}
     else if(o.fold71&&back(c))add(s[c],c[0]==='L'?'Ls':'Rs',1);else add(s[c],c,1);}

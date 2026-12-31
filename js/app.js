@@ -6,7 +6,7 @@ const CN={L:'Vorne links',R:'Vorne rechts',C:'Center',Ls:'Surround links',Rs:'Su
 const LN={'20':'2.0','51':'5.1','71':'7.1'},MODES=['Standard','Surround','Game Pro','Adaptive Sound'];
 const EXTRA=[{id:'top',name:'Front Top Level',hw:[-6,6]}],CT=A.CTRL.concat(EXTRA);
 const fresh=()=>({v:1,tab:'setup',room:{},chain:{},src:'tv',lay:'51',sess:'',x:{},mode:'Standard',virt:false,fw:'',goal:'warm',mic:'',cal:null,calName:'',meas:[],opt:null,seats:[],modes:{},height:{},tones:{},toneSnr:{},quiet:null,topBack:null,rate:{},ch:'L',vs:'height',fmt:{'51':'dolby','71':'pcm','20':'pcm'},check:{}});
-const VER='1.3';let S;try{const q=localStorage.getItem('acoustictune');S=Object.assign(fresh(),JSON.parse(q||'{}'));}catch(e){S=fresh();}
+const VER='1.4';let S;try{const q=localStorage.getItem('acoustictune');S=Object.assign(fresh(),JSON.parse(q||'{}'));}catch(e){S=fresh();}
 let memo='';const save=()=>{try{localStorage.setItem('acoustictune',JSON.stringify(S));memo='';}catch(e){memo='Der Speicher ist voll. Bitte alte Messungen löschen oder den Bericht exportieren.';}};
 
 /* ---------- Worker, Verbindung, AirPlay ---------- */
