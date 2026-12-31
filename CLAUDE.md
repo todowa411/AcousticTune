@@ -67,7 +67,7 @@ Geprüft: Messkern gegen simulierten Raum (Frequenzgang 0,8 dB oder besser), Opt
 ```
 cd entwicklung
 npm install && npm run vorbereiten
-npm test                   # Messkern, etwa 5 Minuten
+npm test                   # Messkern, 10 bis 20 Minuten
 npm run test:frequenzgang  # Genauigkeit ohne Raum
 npm run test:ui            # Koppeln, Kanalcheck, Fehlerfall
 npm run test:schleife      # Player und App mit echter Tonschleife
