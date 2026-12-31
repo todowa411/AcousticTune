@@ -36,6 +36,7 @@ for lay,(order,wav,mask) in LAY.items():
     if lay=='20': subprocess.check_call(base+['-c:a','aac','-b:a','320k',o+'-aac.mp4'])
     if lay=='51':
         subprocess.check_call(base+['-c:a','eac3','-b:a','640k','-dialnorm','-31',o+'-dolby.mp4'])
+        subprocess.check_call(base+['-c:a','ac3','-b:a','640k','-dialnorm','-31',o+'-dd.mp4'])
         subprocess.check_call(base+['-c:a','aac','-b:a','512k','-af','channelmap=channel_layout=5.1',o+'-aac.mp4'])
     if lay=='71':
         subprocess.check_call(base+['-c:a','flac','-strict','-2',o+'-flac.mp4'])
