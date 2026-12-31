@@ -11,3 +11,7 @@ Web-App zum Einmessen von Samsung HW-Q80R + SWA-9000S mit dem iPhone. Kein App S
 - `js/qrcode.js`: qrcode-generator von Kazuhiko Arase, MIT-Lizenz
 
 Die Synchronisation läuft über hörbare Marken in der Testdatei. Netzwerklatenz beeinflusst die Messung nicht.
+
+## Entwicklung
+
+Die App braucht keinen Build. Tests: `npm run test:schnell`, vollständig `npm test`. Regeln und Aufbau stehen in `CLAUDE.md`.

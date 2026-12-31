@@ -1,7 +1,7 @@
 /* Virtuelles Wohnzimmer mit bekannten Eigenschaften */
-const AT=require('../dist/js/core.js'),fs=require('fs');const FS=48000;
+const AT=require('../../js/core.js'),{channels}=require('./signal.js');const FS=48000;
 const ORD={'20':['L','R'],'51':['L','R','C','LFE','Ls','Rs'],'71':['L','R','C','LFE','Lb','Rb','Ls','Rs']};const src={};
-function load(l){if(src[l])return src[l];const b=fs.readFileSync(__dirname+'/raw/'+l+'.f32'),raw=new Float32Array(b.buffer,b.byteOffset,b.length/4),k=ORD[l].length,n=raw.length/k,o={n};ORD[l].forEach((c,j)=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=raw[i*k+j];o[c]=a;});return src[l]=o;}
+function load(l){if(src[l])return src[l];return src[l]=channels(l,FS);}
 let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;},g=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
 const RT=.42,side=c=>c==='Ls'||c==='Rs',back=c=>c==='Lb'||c==='Rb';
 /* Wahre Wirkung je Stufe weicht bewusst von der Annahme der App ab */

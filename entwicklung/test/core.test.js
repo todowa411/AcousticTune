@@ -1,4 +1,4 @@
-const AT=require('../dist/js/core.js'),{sim,tone,RT}=require('./sim.js');const T=AT.target('warm');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++;};
+const AT=require('../../js/core.js'),{sim,tone,RT}=require('./sim.js');const T=AT.target('warm');let bad=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)bad++;};
 const an=(x,o,opt)=>AT.analyze(sim(x,o),48000,opt||{});const diff=(a,b,x,c)=>{let e=0,k=0;AT.F.forEach((f,i)=>{if(f>60&&f<12000){e+=(b.S[c][i]-a.S[c][i]-(tone(f,x,c)-tone(f,{},c)))**2;k++;}});return Math.sqrt(e/k);};
 if(process.env.ANECHOIC){const a=an({},{lay:'71'});for(const c in a.S){if(c==='LFE')continue;let m=0,k=0,e=0,n=0;AT.F.forEach((f,i)=>{if(f>=200&&f<=8000){m+=a.S[c][i]-tone(f,{},c);k++;}});m/=k;AT.F.forEach((f,i)=>{if(f>=40&&f<=12500){e+=(a.S[c][i]-tone(f,{},c)-m)**2;n++;}});ok(Math.sqrt(e/n)<1,'Frequenzgang '+c+' auf '+Math.sqrt(e/n).toFixed(2)+' dB');}process.exit();}
 const y=sim({},{}),a=AT.analyze(y,48000,{geoL:{left:3.1,ceil:6},geoR:{right:4.4,ceil:6}});
@@ -15,5 +15,5 @@ for(const s of[20,30,45]){const d=AT.detect(y.subarray(0,s*48000),48000);ok(!d.o
 function loop(lay,dead){console.log('— Optimierung '+lay+(dead?', Bassregler wirkungslos':''));const M=AT.newModel(lay),S=(x,l)=>an({...x,dead},{lay,lead:l||2.4});let x={},m=S(x),m2=S(x,3.1);const noise=AT.spread(m,m2);let cur=AT.meanOf(m,m2),J=AT.score(cur.S,cur.snr,T);const J0=J,seen=new Set([AT.key(x)]);let it=0,fail=0;
  while(it++<10){const p=AT.propose(cur.S,cur.snr,x,M,T,false,null,seen,it<3?2:3);if(!p||p.J0-p.J1<.06){console.log('     Stopp');break;}const dx={};AT.CTRL.forEach(c=>dx[c.id]=(p.x[c.id]||0)-(x[c.id]||0));const mm=S(p.x),jn=AT.score(mm.S,mm.snr,T);AT.learn(M,cur.S,mm.S,mm.snr,dx,noise);seen.add(AT.key(p.x));const good=jn<J-.03;console.log('    ',it,p.ids.map(i=>i+'='+p.x[i]).join(' '),'erwartet',p.J1.toFixed(2),'gemessen',jn.toFixed(2),good?'übernommen':'verworfen');if(good){x=p.x;cur=mm;J=jn;fail=0;}else if(++fail>=2)break;}
  ok(J<J0*.7,'Abweichung '+J0.toFixed(2)+' -> '+J.toFixed(2)+' dB '+JSON.stringify(x));}
-loop('51',false);loop('71',true);loop('20',false);
+if(!process.env.SCHNELL){loop('51',false);loop('71',true);loop('20',false);}
 console.log(bad?bad+' FEHLER':'alles bestanden');process.exit(bad?1:0);

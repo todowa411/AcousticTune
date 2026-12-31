@@ -1,0 +1,6 @@
+node_modules/
+build/
+dist/
+entwicklung/test/bilder/*
+!entwicklung/test/bilder/.gitkeep
+.DS_Store
