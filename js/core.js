@@ -43,6 +43,11 @@ function detect(rec,fs){
     for(let i=0;i+D-tol<m;i++){if(cu[i]<mu*7)continue;
       for(let j=Math.max(0,Math.round(D-tol)+i);j<=Math.min(m-1,Math.round(D+tol)+i);j++){if(cd[j]<md*7)continue;const q=cu[i]/(cd[j]+1e-30);if(q>6||q<1/6)continue;const s=Math.min(cu[i]/mu,cd[j]/md);if(s>best){best=s;at=i;atd=j;lay=l;}}}}
   if(best<14)return{ok:false,score:best,diag};
+  /* Echos sind oft so laut wie die Marke selbst. Darum nicht zwei einzelne Spitzen vergleichen, sondern das ganze Echomuster beider Marken übereinanderlegen */
+  {const D=Math.round((downAt(lay)-SIG.up)*f),w=Math.ceil(.04*f),tol=Math.ceil(.08*f),h=Math.round(.0003*f),env=(c,i)=>{let s=0;for(let k=-h;k<=h;k++)s+=c[i+k]||0;return s;};
+   const U=[];for(let k=-w;k<=w;k++)U.push(env(cu,at+k));const n=U.length,mU=mean(U);let b=-2,l=atd-at-D;
+   for(let g=-tol;g<=tol;g++){let s=0,q=0,qq=0;for(let k=0;k<n;k++){const v=env(cd,at+D+g+k-w);s+=(U[k]-mU)*v;q+=v;qq+=v*v;}const r=s/Math.sqrt(qq-q*q/n+1e-30);if(r>b){b=r;l=g;}}
+   atd=at+D+l;}
   const mk=i=>{const w=Math.round(.7*f);let a=0,b=0;for(let k=1;k<w;k++){const u=(x[i+k]||0)-(x[i+k-1]||0),v=(x[i-w+k-Math.round(.05*f)]||0)-(x[i-w+k-1-Math.round(.05*f)]||0);a+=u*u;b+=v*v;}return Math.max(a-b,a*.01);};
   /* Anfangs- und Endmarke sind gleich laut. Unterschied = Pegelautomatik oder verstellte Lautstärke */
   const span=(downAt(lay)-SIG.up)*f,gap=(atd-at-span)/f*1000,jump=Math.abs(gap)>5;
@@ -107,8 +112,10 @@ function analyze(rec,fs,opt){
   const win=Math.round(.4*fs),pre0=Math.round(.003*fs),pre=pre0;
   CH.forEach((c,k)=>{
     const ir=impulse(rec,fs,m.t0+(SIG.first+k*SIG.slot-SIG.up)*m.drift);
-    let p=0,pv=0;const ex=m.jump?Math.abs(m.gap)/1000:0,a=-Math.round((.008+(m.gap<0?ex:0))*fs),b=Math.round((.06+(m.gap>0?ex:0))*fs);for(let i=a;i<b;i++){const v=Math.abs(ir[(i+ir.length)%ir.length]);if(v>pv){pv=v;p=i;}}
-    if(c==='LFE')p=0;
+    let p=0,pv=0;const ex=m.jump?Math.abs(m.gap)/1000:0,a=-Math.round((.03+(m.gap<0?ex:0))*fs),b=Math.round((.06+(m.gap>0?ex:0))*fs);for(let i=a;i<b;i++){const v=Math.abs(ir[(i+ir.length)%ir.length]);if(v>pv){pv=v;p=i;}}
+    /* Direktschall suchen: Die Startmarke kann auf einem Echo sitzen, nahe Lautsprecher kommen früher an. Sonst läge der Ton im Rauschfenster und der Kanal schiene zu fehlen */
+    if(c==='LFE')p=Math.min(...['L','R','C'].filter(k=>irs[k]).map(k=>irs[k].p));
+    else for(let i=Math.max(a,p-Math.round(.025*fs));i<p;i++)if(Math.abs(ir[(i+ir.length)%ir.length])>=pv*.4){p=i;break;}
     /* Nach einem Aussetzer beginnt das Fenster früher, damit beide Teile des Gleittons enthalten sind */
     const pre=pre0+Math.round(ex*fs);
     const x=seg(ir,p-pre,win),nz=seg(ir,p-pre-win,win);for(let i=0;i<win*.25;i++){const g=.5-.5*Math.cos(Math.PI*i/(win*.25));x[win-1-i]*=g;}
