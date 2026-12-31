@@ -111,9 +111,9 @@ function analyze(rec,fs,opt){
     const s=specOf(x,fs),n=specOf(nz,fs),cal=opt.cal;
     out.S[c]=s.map((v,i)=>+(db(v)+(cal?-interp(cal,F[i]):0)).toFixed(2));out.snr[c]=s.map((v,i)=>+Math.max(-60,db(v/(n[i]+1e-30))).toFixed(1));out.t[c]=p/fs*1000;
     irs[c]={ir,p};});
+  out.miss=missing(out.snr);const has=(a,b)=>!out.miss.includes(a)&&!out.miss.includes(b);
   const n20=Math.round(.03*fs),e=c=>bandpass(seg(irs[c].ir,irs[c].p-pre,n20),fs,400,8000);
-  out.corr={};if(irs.Ls){out.corr.Ls=+xcor(e('Ls'),e('L')).toFixed(3);out.corr.Rs=+xcor(e('Rs'),e('R')).toFixed(3);}
-  if(irs.Lb){out.corr.Lb=+xcor(e('Lb'),e('Ls')).toFixed(3);out.corr.Rb=+xcor(e('Rb'),e('Rs')).toFixed(3);}
+  out.corr={};for(const[a,b]of[['Ls','L'],['Rs','R'],['Lb','Ls'],['Rb','Rs']])if(irs[a]&&has(a,b))out.corr[a]=+xcor(e(a),e(b)).toFixed(3);
   out.fold=!!irs.Ls&&Math.min(out.corr.Ls,out.corr.Rs)>.88;out.foldBack=!!irs.Lb&&Math.min(out.corr.Lb,out.corr.Rb)>.88;
   out.lfe=irs.LFE?+(out.snr.LFE.slice(4,10).reduce((a,b)=>a+b,0)/6).toFixed(1):null;
   const long=Math.round(1.2*fs),x=seg(irs.L.ir,irs.L.p-pre,long),nz=seg(irs.L.ir,irs.L.p-pre-Math.round(.35*fs),Math.round(.33*fs));
@@ -126,6 +126,12 @@ const e2=(o,fs,pre)=>seg(o.ir,o.p-pre,Math.round(.05*fs));
 function interp(cal,f){if(f<=cal[0][0])return cal[0][1];for(let i=1;i<cal.length;i++)if(f<=cal[i][0]){const[a,b]=cal[i-1],[c,d]=cal[i];return b+(d-b)*Math.log(f/a)/Math.log(c/a);}return cal[cal.length-1][1];}
 function parseCal(txt){const o=[];for(const l of txt.split(/\r?\n/)){const m=l.trim().replace(/,(?=\d)/g,'.').match(/^(\d+(?:\.\d+)?)[\s;,\t]+(-?\d+(?:\.\d+)?)/);if(m)o.push([+m[1],+m[2]]);}o.sort((a,b)=>a[0]-b[0]);return o.length>=5?o:null;}
 
+/* Kanäle ohne messbares Signal: mittlerer Störabstand 500–2000 Hz unter 8 dB (gleiche Grenze wie in weight).
+   Arbeitet nur mit snr, gilt damit auch für gespeicherte ältere Messungen. LFE wird gesondert geprüft. */
+function missing(snr){return Object.keys(snr).filter(c=>{if(c==='LFE')return false;let s=0,n=0;for(let i=0;i<NF;i++)if(F[i]>=500&&F[i]<=2000){s+=snr[c][i];n++;}return!(s/n>=8);});}
+
+/* Testrauschen gilt erst ab 10 dB über der Raumruhe. Darunter verfälscht das Raumgeräusch den Pegel um mehr als 0,5 dB */
+const TONE_MIN=10,toneOk=(v,quiet)=>isFinite(v)&&isFinite(quiet)&&v-quiet>=TONE_MIN;
 /* Pegel eines laufenden Tons 500–2000 Hz */
 function toneLevel(x,fs){const N=pow2(Math.min(x.length,fs*8)/2),r=new Float64Array(N),q=new Float64Array(N);let tot=0,c=0;
   for(let o=0;o+N<=x.length;o+=N>>1){for(let i=0;i<N;i++){r[i]=x[o+i]*(.5-.5*Math.cos(2*Math.PI*i/N));q[i]=0;}fft(r,q);for(let i=Math.floor(500*N/fs);i<2000*N/fs;i++)tot+=(r[i]*r[i]+q[i]*q[i])/N/N;c++;}return db(tot/Math.max(1,c));}
@@ -204,6 +210,6 @@ function heightShare(m1,m2){let pt=0,pr=0,n=0,chg=0;for(const c of['L','R'])for(
 const spread=(a,b)=>{let s=0,n=0;for(const c of['L','R','C'])if(a.S[c])for(let i=0;i<NF;i++)if(F[i]>=40&&F[i]<=12500&&a.snr[c][i]>=8){s+=(a.S[c][i]-b.S[c][i])**2;n++;}return Math.sqrt(s/n/2);};
 const meanOf=(a,b)=>({S:Object.fromEntries(Object.keys(a.S).map(c=>[c,a.S[c].map((v,i)=>+db((10**(v/10)+10**(b.S[c][i]/10))/2).toFixed(2))])),snr:Object.fromEntries(Object.keys(a.S).map(c=>[c,a.snr[c].map((v,i)=>Math.min(v,b.snr[c][i]))]))});
 
-const api={LAY,SIG,downAt,totalOf,chOf,F,NF,fft,chirp,sweep,detect,analyze,parseCal,toneLevel,target,score,anchor,weight,CTRL,EQF,newModel,predict,learn,propose,key,geometry,heightShare,spread,meanOf,db};
+const api={LAY,SIG,downAt,totalOf,chOf,F,NF,fft,chirp,sweep,detect,analyze,missing,parseCal,toneLevel,toneOk,TONE_MIN,target,score,anchor,weight,CTRL,EQF,newModel,predict,learn,propose,key,geometry,heightShare,spread,meanOf,db};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AT=api;
 })(typeof self!=='undefined'?self:this);
