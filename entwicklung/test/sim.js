@@ -1,7 +1,7 @@
 /* Virtuelles Wohnzimmer mit bekannten Eigenschaften */
-const AT=require('../dist/js/core.js'),fs=require('fs');const FS=48000;
+const AT=require('../../js/core.js'),fs=require('fs');const FS=48000;
 const ORD={'20':['L','R'],'51':['L','R','C','LFE','Ls','Rs'],'71':['L','R','C','LFE','Lb','Rb','Ls','Rs']};const src={};
-function load(l){if(src[l])return src[l];const b=fs.readFileSync(__dirname+'/raw/'+l+'.f32'),raw=new Float32Array(b.buffer,b.byteOffset,b.length/4),k=ORD[l].length,n=raw.length/k,o={n};ORD[l].forEach((c,j)=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=raw[i*k+j];o[c]=a;});return src[l]=o;}
+function load(l){if(src[l])return src[l];const b=fs.readFileSync(__dirname+'/../build/raw/'+l+'.f32'),raw=new Float32Array(b.buffer,b.byteOffset,b.length/4),k=ORD[l].length,n=raw.length/k,o={n};ORD[l].forEach((c,j)=>{const a=new Float64Array(n);for(let i=0;i<n;i++)a[i]=raw[i*k+j];o[c]=a;});return src[l]=o;}
 let seed=7;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;},g=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
 const RT=.42,side=c=>c==='Ls'||c==='Rs',back=c=>c==='Lb'||c==='Rb';
 /* Wahre Wirkung je Stufe weicht bewusst von der Annahme der App ab */
@@ -19,6 +19,7 @@ exports.sim=function(x,o){o=o||{};const lay=o.lay||'51',s=load(lay),n=s.n,N=1<<2
   for(const c of ORD[lay]){if(o.downmix){if(c==='LFE')continue;if(c==='C'){add(s[c],'L',.7);add(s[c],'R',.7);}else add(s[c],c[0],c.length>1?.7:1);}
     else if(o.fold71&&back(c))add(s[c],c[0]==='L'?'Ls':'Rs',1);else add(s[c],c,1);}
   AT.fft(Yr,Yi,true);const dr=1+(o.ppm===undefined?35:o.ppm)*1e-6,off=Math.round((o.lead||2.37)*FS),M=Math.round((n/FS+6.5)*FS),y=new Float32Array(M);let p=0;
-  for(let i=0;i<M;i++){const t=(i-off)/dr;let v=0;if(t>=0&&t<n+40000){const k=Math.floor(t);v=Yr[k]*(1-t+k)+Yr[k+1]*(t-k);}p=.995*p+.005*g()*6;y[i]=(v+(p+g()*.15)*(o.noise===undefined?.002:o.noise))*(o.agc?10**(-o.agc*i/M/20):1);if(o.gain)y[i]=Math.max(-1,Math.min(1,y[i]*o.gain));}
+  for(let i=0;i<M;i++){let t=(i-off)/dr;if(o.gapAt&&t>o.gapAt*FS)t-=o.gapMs*48;let v=0;if(t>=0&&t<n+40000){const k=Math.floor(t);v=Yr[k]*(1-t+k)+Yr[k+1]*(t-k);}p=.995*p+.005*g()*6;y[i]=(v+(p+g()*.15)*(o.noise===undefined?.002:o.noise))*(o.agc?10**(-o.agc*i/M/20):1);if(o.gain)y[i]=Math.max(-1,Math.min(1,y[i]*o.gain));}
+  if(o.click)for(let i=0;i<4000;i++)y[i]+=.5*Math.exp(-i/900)*g();
   return y;};
 exports.tone=tone;exports.RT=RT;
