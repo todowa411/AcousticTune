@@ -17,7 +17,7 @@ video{position:fixed;inset:0;width:100%;height:100%;background:#06141A;display:n
 <button class="main" id="go">Player freigeben</button>
 <div id="st" role="status">Einmal mit OK auf „Player freigeben“ drücken, damit der Browser Ton abspielen darf.</div>
 <div id="man" hidden><p>Ohne Verbindung geht es auch: Messung am iPhone starten, dann hier eine Datei wählen.</p>
-<button data-l="51">5.1 abspielen</button><button data-l="71">7.1 abspielen</button><button data-l="20">Stereo abspielen</button></div>
+<button data-l="51" data-f="dolby" data-k="check">Kanalcheck 5.1 Dolby</button><button data-l="71" data-f="pcm" data-k="check">Kanalcheck 7.1</button><br><button data-l="51" data-f="dolby">Messung 5.1 Dolby</button><button data-l="71" data-f="pcm">Messung 7.1</button><button data-l="20" data-f="pcm">Messung Stereo</button></div>
 <div class="tech" id="tech"></div>
 <video id="v" playsinline preload="auto"></video>
 <script src="../js/qrcode.js"></script><script src="../js/link.js"></script>
@@ -30,24 +30,27 @@ var url=location.href.replace(/tv\/(index\.html)?([?#].*)?$/,'')+'#s='+sess,q=qr
 var ec3=v.canPlayType('video/mp4; codecs="avc1.4d401f, ec-3"'),flac=v.canPlayType('video/mp4; codecs="avc1.4d401f, flac"'),mc='?';
 try{var AC=window.AudioContext||window.webkitAudioContext,ac=new AC();mc=ac.destination.maxChannelCount;ac.close();}catch(e){}
 var chrome=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?',tizen=(navigator.userAgent.match(/Tizen ([\d.]+)/)||[])[1]||'';
-$('tech').textContent='Browser: Chromium '+chrome+(tizen?', Tizen '+tizen:'')+'. Dolby Digital Plus laut Browser: '+(ec3?'abspielbar':'nicht gemeldet')+'. Web-Audio-Kanäle: '+mc+'. Ob Mehrkanalton wirklich an der Soundbar ankommt, zeigt erst die Messung.';
-var F={'51':ec3?['test-51-dolby','test-51-aac']:['test-51-aac','test-51-dolby'],'71':flac?['test-71-flac','test-71-aac']:['test-71-aac','test-71-flac'],'20':['test-20-aac']};
+$('tech').textContent='Gerät: '+(dev==='tizen'?'Samsung-Fernseher':dev==='xbox'?'Xbox':'Browser')+', Chromium '+chrome+', '+mc+' Ausgabekanäle, Dolby Digital Plus '+(ec3?'gemeldet':'nicht gemeldet')+'. '+(dev==='tizen'?'Für getrennte Kanäle 5.1 Dolby verwenden und das digitale Audioausgabeformat auf Pass-Through stellen.':'Ob 7.1 getrennt ankommt, zeigt der Kanalcheck.');
+var F={dolby:['dolby'],dd:['dd'],pcm:{'51':['aac'],'71':['flac','aac'],'20':['aac']}},cur=[],kind='test',N={'51':6,'71':8,'20':2};
+var dev=/Xbox/i.test(navigator.userAgent)?'xbox':/Tizen|SMART-TV/i.test(navigator.userAgent)?'tizen':'browser';
+function files(l,f){return f==='pcm'?F.pcm[l]:l==='51'?(F[f]||F.dolby):F.pcm[l];}
+function begin(l,f,kd){if(!ready){tell('gesperrt');return;}v.onended=null;v.pause();document.body.classList.remove('play');play(l,0,files(l,f),kd);}
 var link=new ATLink.Link(sess,'player',function(m){
   if(m.t==='hello')tell(ready?'bereit':'gesperrt');
   if(m.t==='ping')link.send({t:'pong',id:m.id});
-  if(m.t==='play'&&F[m.lay])play(m.lay,0);
+  if(m.t==='play'&&N[m.lay])begin(m.lay,m.fmt==='dd'||m.fmt==='pcm'?m.fmt:'dolby',m.kind==='check'?'check':'test');
   if(m.t==='stop')stop();},function(up){if(!document.body.classList.contains('play'))st(up?(ready?'Bereit. Die Messung startet vom iPhone aus.':'Verbunden. Jetzt „Player freigeben“ drücken.'):'Keine Verbindung zum Vermittlungsdienst. Abspielen von Hand funktioniert trotzdem.');if(up)tell(ready?'bereit':'gesperrt');});
 function st(t){$('st').textContent=t;}
-function tell(s,x){link.send({t:'state',s:s,lay:lay,file:file,ec3:!!ec3,mc:mc,chrome:chrome,x:x||''});}
-function play(l,k){if(!ready){tell('gesperrt');return;}lay=l;file=F[l][k];v.src='../media/'+file+'.mp4';v.muted=false;v.volume=1;
-  var done=false,fail=function(){if(done)return;done=true;if(k+1<F[l].length)play(l,k+1);else{document.body.classList.remove('play');st('Diese Datei kann der Browser nicht abspielen.');tell('fehler');}};
+function tell(s,x){link.send({t:'state',s:s,lay:lay,file:file,ec3:!!ec3,mc:mc,chrome:chrome,dev:dev,x:x||''});}
+function play(l,k,f,kd){if(!ready){tell('gesperrt');return;}lay=l;cur=f;kind=kd||'test';file=kind+'-'+l+'-'+cur[k];v.src='../media/'+file+'.mp4';v.muted=false;v.volume=1;
+  var done=false,fail=function(){if(done)return;done=true;if(k+1<cur.length)play(l,k+1,cur,kind);else{document.body.classList.remove('play');st('Diese Datei kann der Browser nicht abspielen.');tell('fehler');}};
   v.onerror=fail;v.onplaying=function(){if(done)return;done=true;document.body.classList.add('play');tell('spielt');};
   v.onended=function(){document.body.classList.remove('play');st('Fertig. Bereit für die nächste Messung.');tell('fertig');};
   var p=v.play();if(p&&p.catch)p.catch(fail);}
 function stop(){v.onended=null;v.pause();document.body.classList.remove('play');tell('bereit');}
 $('go').onclick=function(){v.src='../media/test-20-aac.mp4';v.muted=true;var p=v.play();var ok=function(){v.pause();ready=true;$('go').hidden=true;$('man').hidden=false;st('Bereit. Die Messung startet vom iPhone aus.');tell('bereit');var b=document.querySelector('#man button');if(b)b.focus();};
   if(p&&p.then)p.then(ok,function(){st('Der Browser blockiert die Wiedergabe. Bitte noch einmal OK drücken.');});else ok();};
-Array.prototype.forEach.call(document.querySelectorAll('[data-l]'),function(b){b.onclick=function(){play(b.getAttribute('data-l'),0);};});
+Array.prototype.forEach.call(document.querySelectorAll('[data-l]'),function(b){b.onclick=function(){begin(b.getAttribute('data-l'),b.getAttribute('data-f'),b.getAttribute('data-k')||'test');};});
 document.addEventListener('keydown',function(e){var b=[].filter.call(document.querySelectorAll('button'),function(x){return x.offsetParent;}),i=b.indexOf(document.activeElement);
   if(document.body.classList.contains('play')&&(e.keyCode===10009||e.key==='Escape')){e.preventDefault();stop();return;}
   if(e.keyCode===39||e.keyCode===40){e.preventDefault();b[(i+1)%b.length].focus();}if(e.keyCode===37||e.keyCode===38){e.preventDefault();b[(i-1+b.length)%b.length].focus();}});

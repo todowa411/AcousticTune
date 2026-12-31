@@ -37,14 +37,16 @@ function detect(rec,fs){
     fft(cr,ci,true);const o=new Float64Array(m);for(let i=0;i<m;i++)o[i]=Math.abs(cr[i]);return o;};
   const cu=cor(false),cd=cor(true);
   const mean=a=>{let s=0;for(const v of a)s+=v;return s/a.length;},mu=mean(cu)+1e-30,md=mean(cd)+1e-30;
-  let best=0,at=-1,atd=-1,lay=null;
-  for(const l in LAY){const D=(downAt(l)-SIG.up)*f,tol=Math.ceil(D*5e-4)+2;
-    for(let i=0;i+D-tol<m;i++){if(cu[i]<mu*8)continue;
-      for(let j=Math.max(0,Math.round(D-tol)+i);j<=Math.min(m-1,Math.round(D+tol)+i);j++){const q=cu[i]/(cd[j]+1e-30);if(q>4||q<.25)continue;const s=Math.min(cu[i]/mu,cd[j]/md);if(s>best){best=s;at=i;atd=j;lay=l;}}}}
-  if(best<25)return{ok:false,score:best};
+  /* Abstand der Marken darf um 80 ms abweichen: so wird ein Aussetzer beziffert, statt dass gar nichts erkannt wird */
+  let best=0,at=-1,atd=-1,lay=null;const pk=(c,mn)=>{let k=0;for(let i=0;i<m;i++)if(c[i]>c[k])k=i;return{t:+(k/f).toFixed(2),s:+(c[k]/mn).toFixed(1)};},diag={up:pk(cu,mu),down:pk(cd,md)};
+  for(const l in LAY){const D=(downAt(l)-SIG.up)*f,tol=Math.ceil(.08*f);
+    for(let i=0;i+D-tol<m;i++){if(cu[i]<mu*7)continue;
+      for(let j=Math.max(0,Math.round(D-tol)+i);j<=Math.min(m-1,Math.round(D+tol)+i);j++){if(cd[j]<md*7)continue;const q=cu[i]/(cd[j]+1e-30);if(q>6||q<1/6)continue;const s=Math.min(cu[i]/mu,cd[j]/md);if(s>best){best=s;at=i;atd=j;lay=l;}}}}
+  if(best<14)return{ok:false,score:best,diag};
   const mk=i=>{const w=Math.round(.7*f);let a=0,b=0;for(let k=1;k<w;k++){const u=(x[i+k]||0)-(x[i+k-1]||0),v=(x[i-w+k-Math.round(.05*f)]||0)-(x[i-w+k-1-Math.round(.05*f)]||0);a+=u*u;b+=v*v;}return Math.max(a-b,a*.01);};
   /* Anfangs- und Endmarke sind gleich laut. Unterschied = Pegelautomatik oder verstellte Lautstärke */
-  return{ok:true,score:best,lay,t0:at/f,drift:(atd-at)/((downAt(lay)-SIG.up)*f),agc:db(mk(atd)/mk(at))};
+  const span=(downAt(lay)-SIG.up)*f,gap=(atd-at-span)/f*1000,jump=Math.abs(gap)>5;
+  return{ok:true,score:best,diag,lay,t0:at/f,gap,jump,drift:jump?1:(atd-at)/span,agc:db(mk(atd)/mk(at))};
 }
 
 /* Frequenzraster 1/6 Oktave, Energie über 1/3 Oktave gemittelt */
@@ -99,14 +101,16 @@ function reflections(ir,fs,geo){
 
 function analyze(rec,fs,opt){
   opt=opt||{};let clip=0;for(let i=0;i<rec.length;i++)if(Math.abs(rec[i])>=.985)clip++;
-  const m=detect(rec,fs);if(!m.ok)return{ok:false,why:'sync',score:m.score};
+  const m=detect(rec,fs);if(!m.ok)return{ok:false,why:'sync',score:m.score,diag:m.diag};
   const CH=LAY[m.lay];if(m.t0+(downAt(m.lay)-SIG.up+.4)>rec.length/fs)return{ok:false,why:'short'};
-  const out={ok:true,lay:m.lay,agc:+m.agc.toFixed(2),score:m.score,drift:(m.drift-1)*1e6,clip,S:{},snr:{},t:{}},irs={};
-  const win=Math.round(.4*fs),pre=Math.round(.003*fs);
+  const out={ok:true,lay:m.lay,agc:+m.agc.toFixed(2),score:m.score,drift:(m.drift-1)*1e6,gap:+m.gap.toFixed(1),jump:m.jump,clip,S:{},snr:{},t:{}},irs={};
+  const win=Math.round(.4*fs),pre0=Math.round(.003*fs),pre=pre0;
   CH.forEach((c,k)=>{
     const ir=impulse(rec,fs,m.t0+(SIG.first+k*SIG.slot-SIG.up)*m.drift);
-    let p=0,pv=0;const a=-Math.round(.008*fs),b=Math.round(.06*fs);for(let i=a;i<b;i++){const v=Math.abs(ir[(i+ir.length)%ir.length]);if(v>pv){pv=v;p=i;}}
+    let p=0,pv=0;const ex=m.jump?Math.abs(m.gap)/1000:0,a=-Math.round((.008+(m.gap<0?ex:0))*fs),b=Math.round((.06+(m.gap>0?ex:0))*fs);for(let i=a;i<b;i++){const v=Math.abs(ir[(i+ir.length)%ir.length]);if(v>pv){pv=v;p=i;}}
     if(c==='LFE')p=0;
+    /* Nach einem Aussetzer beginnt das Fenster früher, damit beide Teile des Gleittons enthalten sind */
+    const pre=pre0+Math.round(ex*fs);
     const x=seg(ir,p-pre,win),nz=seg(ir,p-pre-win,win);for(let i=0;i<win*.25;i++){const g=.5-.5*Math.cos(Math.PI*i/(win*.25));x[win-1-i]*=g;}
     const s=specOf(x,fs),n=specOf(nz,fs),cal=opt.cal;
     out.S[c]=s.map((v,i)=>+(db(v)+(cal?-interp(cal,F[i]):0)).toFixed(2));out.snr[c]=s.map((v,i)=>+Math.max(-60,db(v/(n[i]+1e-30))).toFixed(1));out.t[c]=p/fs*1000;

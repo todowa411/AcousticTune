@@ -1,7 +1,7 @@
 """Erzeugt die Testdateien (2.0, 5.1, 7.1). Zeitplan muss zu SIG/LAY in core.js passen."""
 import numpy as np, subprocess, struct, os
 from PIL import Image, ImageDraw, ImageFont
-fs=48000; A=10**(-15/20); os.makedirs('build',exist_ok=True); os.makedirs('dist/media',exist_ok=True)
+fs=48000; A=10**(-15/20); os.makedirs('build',exist_ok=True); os.makedirs('../media',exist_ok=True)
 NAME=dict(L='Vorne links',R='Vorne rechts',C='Center',Ls='Surround links',Rs='Surround rechts',Lb='Hinten links',Rb='Hinten rechts',LFE='Subwoofer-Kanal (LFE)')
 # Reihenfolge der Messung, Kanalplatz in der WAV-Datei, Kanalmaske
 LAY={'20':(['L','R'],['L','R'],0x3),'51':(['L','R','C','Ls','Rs','LFE'],['L','R','C','LFE','Ls','Rs'],0x60F),'71':(['L','R','C','Ls','Rs','Lb','Rb','LFE'],['L','R','C','LFE','Lb','Rb','Ls','Rs'],0x63F)}
@@ -32,10 +32,11 @@ for lay,(order,wav,mask) in LAY.items():
         im.save(f'build/{lay}_{i}.png'); lst+=f"file '{lay}_{i}.png'\nduration {du}\n"
     open(f'build/{lay}.txt','w').write(lst+f"file '{lay}_{len(items)-1}.png'\n")
     base=['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',f'build/{lay}.txt','-i',f'build/{lay}.wav','-map','0:v','-map','1:a','-t',str(T),'-r','25','-c:v','libx264','-tune','stillimage','-crf','26','-pix_fmt','yuv420p','-g','25','-movflags','+faststart']
-    o=f'dist/media/test-{lay}'
+    o=f'../media/test-{lay}'
     if lay=='20': subprocess.check_call(base+['-c:a','aac','-b:a','320k',o+'-aac.mp4'])
     if lay=='51':
         subprocess.check_call(base+['-c:a','eac3','-b:a','640k','-dialnorm','-31',o+'-dolby.mp4'])
+        subprocess.check_call(base+['-c:a','ac3','-b:a','640k','-dialnorm','-31',o+'-dd.mp4'])
         subprocess.check_call(base+['-c:a','aac','-b:a','512k','-af','channelmap=channel_layout=5.1',o+'-aac.mp4'])
     if lay=='71':
         subprocess.check_call(base+['-c:a','flac','-strict','-2',o+'-flac.mp4'])

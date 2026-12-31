@@ -1,0 +1,17 @@
+{
+  "name": "acoustictune-entwicklung",
+  "private": true,
+  "description": "Tests und Werkzeuge. Die App selbst braucht keinen Build.",
+  "scripts": {
+    "vorbereiten": "bash vorbereiten.sh",
+    "start": "node -e \"require('./test/server.js').start().then(()=>console.log('http://localhost:8123/'))\"",
+    "test": "node test/core.test.js",
+    "test:frequenzgang": "ANECHOIC=1 node test/core.test.js",
+    "test:optimierung": "node test/e2e-opt.js",
+    "test:schleife": "bash audio.sh room && node test/e2e-loop.js",
+    "test:ui": "bash audio.sh room && node test/e2e-ui.js",
+    "test:kanaele": "bash audio.sh s8 && node test/e2e-kanaele.js",
+    "signale": "python3 make_signal.py && python3 make_check.py"
+  },
+  "devDependencies": { "aedes": "^2.0.0", "playwright-core": "^1.50.0", "ws": "^8.18.0" }
+}
